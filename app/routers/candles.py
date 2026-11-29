@@ -82,12 +82,15 @@ def get_indicator(
     if not fn:
         raise HTTPException(400, f"Unknown indicator {name!r}. Available: {sorted(INDICATORS)}")
     sym = get_symbol_or_404(db, ticker)
-    rows = _query(db, sym.id, timeframe, None, None, limit)
+    # Load extra history so EMA/RSI have warmed up by the first returned point.
+    warmup = period * 10
+    rows = _query(db, sym.id, timeframe, None, None, limit + warmup)
     values = fn([r.close for r in rows], period)
+    points = [IndicatorPoint(ts=r.ts, value=v) for r, v in zip(rows, values, strict=True)]
     return IndicatorOut(
         ticker=sym.ticker,
         timeframe=timeframe,
         indicator=name.lower(),
         period=period,
-        points=[IndicatorPoint(ts=r.ts, value=v) for r, v in zip(rows, values, strict=True)],
+        points=points[-limit:],
     )

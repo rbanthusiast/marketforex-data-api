@@ -75,6 +75,13 @@ def test_indicator(client, eurusd):
     assert client.get("/symbols/EURUSD/indicators/macd").status_code == 400
 
 
+def test_indicator_uses_history_beyond_limit(client, eurusd):
+    upload(client, 40)
+    points = client.get("/symbols/EURUSD/indicators/rsi?period=14&limit=3").json()["points"]
+    assert len(points) == 3
+    assert all(p["value"] is not None for p in points)
+
+
 def test_rate_limit(client):
     old = rate_limiter.limit
     rate_limiter.limit = 3
