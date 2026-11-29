@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI
 
-from app.routers import candles, symbols
+from app.routers import candles, indicators, symbols
 from app.security import rate_limiter
 
 app = FastAPI(
@@ -11,6 +11,7 @@ app = FastAPI(
 )
 app.include_router(symbols.router)
 app.include_router(candles.router)
+app.include_router(indicators.router)
 
 
 @app.get("/health", tags=["meta"])
