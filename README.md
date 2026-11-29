@@ -3,7 +3,8 @@
 [![CI](https://github.com/rbanthusiast/marketforex-data-api/actions/workflows/ci.yml/badge.svg)](https://github.com/rbanthusiast/marketforex-data-api/actions/workflows/ci.yml)
 
 REST API for storing OHLCV candles (forex, stocks, crypto) and computing technical
-indicators on top of them. It is the backend for my trading dashboard project.
+indicators on top of them. It is the backend for my
+[forex dashboard](https://github.com/rbanthusiast/marketforex-dashboard).
 
 Built with FastAPI, SQLAlchemy 2 and PostgreSQL.
 
@@ -77,6 +78,24 @@ Postgres database on Neon. Vercel deploys every push to `main`. `DATABASE_URL` a
 
 The Docker setup is kept for local development and for hosts that run containers.
 
+## Project layout
+
+```
+app/
+  main.py          app setup and router registration
+  config.py        settings from environment variables
+  db.py            engine, session, lazy table creation
+  models.py        SQLAlchemy tables
+  schemas.py       request/response models and candle validation
+  queries.py       candle queries shared by the routers
+  indicators.py    SMA, EMA, RSI (pure functions, no database or HTTP)
+  security.py      API key check and rate limiter
+  routers/         symbols, candles, indicators endpoints
+api/index.py       Vercel entrypoint
+scripts/seed.py    loads historical data from Yahoo Finance
+tests/             unit tests for indicators, API tests per router
+```
+
 ## Tests
 
 ```bash
@@ -84,11 +103,47 @@ pytest --cov=app
 ruff check .
 ```
 
-## Design notes
+The API tests run against an in-memory SQLite database. They cover validation, duplicate
+handling (including the same instant sent with a different UTC offset), date filtering,
+auth, rate limiting, and check that the indicator endpoint returns the same values as the
+indicator functions called directly.
 
-- Rate limiting is in-memory, which is fine for a single instance. Running several
-  replicas would need a shared store such as Redis.
-- Tables are created on first database access. Alembic migrations are next on the list.
+## Design decisions
+
+**PostgreSQL in production, SQLite in tests.** Candles are queried by symbol, timeframe and
+time range, which a B-tree index handles well, and Postgres gives a managed, concurrent
+database for the deployed API. SQLite keeps the tests fast and dependency-free. The cost is
+that the two behave differently in places: SQLite drops timezone info, so timestamps are
+compared as naive UTC (`queries.to_naive_utc`).
+
+**Duplicates are prevented twice.** The upload endpoint skips candles whose
+`(symbol, timeframe, ts)` already exists, which makes re-running an import safe. A unique
+constraint on the same columns is the real guarantee: if two uploads race, the second
+commit fails and the API returns 409 instead of storing duplicates.
+
+**One index serves the main query.** The unique constraint creates an index on
+`(symbol_id, timeframe, ts)`, which matches "latest N candles for a symbol and timeframe"
+(`ORDER BY ts DESC LIMIT N`), so Postgres can read it backwards and stop early.
+
+**Indicators are plain functions.** `indicators.py` takes a list of closes and returns a
+list of values. It has no database or HTTP code, so it is unit tested directly, and the
+endpoint only loads data and formats the response.
+
+**Indicators load extra history.** EMA and RSI depend on every earlier price. The endpoint
+loads `period * 10` extra candles before the requested window so the first returned value
+has settled, instead of returning `null` or a value computed from too little data.
+
+**Invalid candles are rejected, not repaired.** Prices must be positive and `high`/`low`
+must contain `open` and `close`. Fixing bad data is the importer's job (`scripts/seed.py`
+skips bars with missing prices), so the API never stores a value nobody sent.
+
+**Sync endpoints.** The handlers are regular `def` functions using synchronous SQLAlchemy;
+FastAPI runs them in a thread pool. At this scale that is simpler than an async driver and
+fast enough.
+
+**Known limitations.** The rate limiter keeps counts in memory, so on serverless each
+instance has its own counter; a shared store such as Redis would be needed to enforce a
+global limit. Tables are created on first access rather than through migrations.
 
 ## Roadmap
 
