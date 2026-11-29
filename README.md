@@ -1,6 +1,6 @@
 # Market Data API
 
-[![CI](https://github.com/<username>/market-data-api/actions/workflows/ci.yml/badge.svg)](https://github.com/<username>/market-data-api/actions/workflows/ci.yml)
+[![CI](https://github.com/rbanthusiast/marketforex-data-api/actions/workflows/ci.yml/badge.svg)](https://github.com/rbanthusiast/marketforex-data-api/actions/workflows/ci.yml)
 
 REST API for storing OHLCV candles (forex, stocks, crypto) and computing technical
 indicators on top of them. It is the backend for my trading dashboard project.
