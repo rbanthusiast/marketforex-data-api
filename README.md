@@ -46,6 +46,17 @@ curl "localhost:8000/symbols/EURUSD/candles?timeframe=D1&limit=100"
 curl "localhost:8000/symbols/EURUSD/indicators/rsi?period=14"
 ```
 
+## Sample data
+
+`scripts/seed.py` loads daily (5 years) and hourly (60 days) candles for EURUSD, GBPUSD,
+USDJPY and XAUUSD from Yahoo Finance. It only uses the standard library and is safe to
+re-run, since existing candles are skipped.
+
+```bash
+python scripts/seed.py                                  # live API, asks for the key
+python scripts/seed.py --base-url http://localhost:8000
+```
+
 ## Endpoints
 
 | Method | Path | Auth |
