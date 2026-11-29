@@ -7,8 +7,7 @@ indicators on top of them. It is the backend for my trading dashboard project.
 
 Built with FastAPI, SQLAlchemy 2 and PostgreSQL.
 
-Live demo: https://rbanthusiast-marketforex-data-api.hf.space/docs (free hosting, the first
-request after a long idle period can take a moment while the container starts)
+Live demo: https://marketforex-data-api.vercel.app/docs
 
 ## Features
 
@@ -61,10 +60,11 @@ curl "localhost:8000/symbols/EURUSD/indicators/rsi?period=14"
 
 ## Deployment
 
-Every push to `main` that passes the test and Docker jobs is deployed to a Hugging Face
-Space (Docker runtime) by the `deploy` job in `.github/workflows/ci.yml`. The database is
-a managed Postgres instance on Neon. `DATABASE_URL` and `API_KEY` are stored as Space
-secrets, and the workflow needs an `HF_TOKEN` repository secret.
+The API runs on Vercel as a Python serverless function (`api/index.py`), with a managed
+Postgres database on Neon. Vercel deploys every push to `main`. `DATABASE_URL` and
+`API_KEY` are set as Vercel environment variables.
+
+The Docker setup is kept for local development and for hosts that run containers.
 
 ## Tests
 
@@ -77,7 +77,7 @@ ruff check .
 
 - Rate limiting is in-memory, which is fine for a single instance. Running several
   replicas would need a shared store such as Redis.
-- Tables are created on startup. Alembic migrations are next on the list.
+- Tables are created on first database access. Alembic migrations are next on the list.
 
 ## Roadmap
 
